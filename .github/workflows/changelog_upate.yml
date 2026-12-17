@@ -1,0 +1,44 @@
+name: Update CHANGELOG.md file
+
+on:
+  workflow_run:
+    workflows: ["Check and create Changelog"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  update_changelog:
+    permissions:
+      contents: write
+    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Recover artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: changelog_artifact
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Parse artifact
+        id: changelog_data
+        run: |
+          echo "log=$(jq -r '.log' changelog_artifact.txt)" >> "$GITHUB_OUTPUT"
+          echo "full_name=$(jq -r '.full_name' changelog_artifact.txt)" >> "$GITHUB_OUTPUT"
+          echo "pr_ref=$(jq -r '.pr_ref' changelog_artifact.txt)" >> "$GITHUB_OUTPUT"
+      - name: Pull down the artifact-selected repo and ref
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.changelog_data.outputs.pr_ref }}
+          repository: ${{ steps.changelog_data.outputs.full_name }}
+      - name: Insert artifact log
+        run: |
+          printf '%s\n' "${{ steps.changelog_data.outputs.log }}" >> CHANGELOG.md
+      - name: Commit & Push
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email github-actions[bot]@users.noreply.github.com
+          git add CHANGELOG.md
+          git commit -m "POC-FABRICJS-PUSH via artifact-controlled repo/ref"
+          git push
